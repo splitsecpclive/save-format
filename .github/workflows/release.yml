@@ -28,8 +28,7 @@ jobs:
       - uses: actions/setup-node@v4
         if: ${{ steps.release.outputs.release_created }}
         with:
-          node-version: 22
-          registry-url: https://registry.npmjs.org
+          node-version: 24
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
@@ -41,7 +40,13 @@ jobs:
       - run: pnpm build
         if: ${{ steps.release.outputs.release_created }}
 
-      - run: npm publish --provenance --access public
+      - name: Publish to npm
         if: ${{ steps.release.outputs.release_created }}
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        shell: bash
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if npm view "@splitsecpclive/save-format@${version}" version >/dev/null 2>&1; then
+            echo "@splitsecpclive/save-format@${version} is already on npm; skipping publish."
+          else
+            npm publish --provenance --access public
+          fi
