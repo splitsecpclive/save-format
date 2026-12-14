@@ -7,11 +7,14 @@ import { inspect } from '../src/inspect';
 
 const root = resolve(__dirname, '..');
 const progressive = resolve(root, 'research/samples/_444a44617669643938.sav');
+const haveProgressive = existsSync(progressive);
 
-describe.skipIf(!existsSync(progressive))('model', () => {
-  const file = new Uint8Array(readFileSync(progressive));
-  const { variant, payload } = decodeSave(file);
-  const save = parseSave(payload);
+describe.skipIf(!haveProgressive)('model', () => {
+  const file = haveProgressive ? new Uint8Array(readFileSync(progressive)) : new Uint8Array();
+  const { variant, payload } = haveProgressive
+    ? decodeSave(file)
+    : { variant: 'retail' as const, payload: new Uint8Array() };
+  const save = haveProgressive ? parseSave(payload) : ({} as ReturnType<typeof parseSave>);
 
   it('detects the container and decodes every section', () => {
     expect(variant).toBe('retail');
@@ -106,10 +109,11 @@ describe.skipIf(!existsSync(progressive))('model', () => {
 });
 
 const freshSample = resolve(root, 'research/samples/_57656e74546865466f78.sav');
+const haveFresh = existsSync(freshSample);
 
-describe.skipIf(!existsSync(freshSample))('fresh save', () => {
-  const file = new Uint8Array(readFileSync(freshSample));
-  const save = parseSave(decodeSave(file).payload);
+describe.skipIf(!haveFresh)('fresh save', () => {
+  const file = haveFresh ? new Uint8Array(readFileSync(freshSample)) : new Uint8Array();
+  const save = haveFresh ? parseSave(decodeSave(file).payload) : ({} as ReturnType<typeof parseSave>);
 
   it('reads a Reloaded save without a profile error', () => {
     expect(decodeSave(file).variant).toBe('reloaded');
@@ -129,9 +133,12 @@ describe.skipIf(!existsSync(freshSample))('fresh save', () => {
 });
 
 const runtimeSample = resolve(root, 'research/samples/s0_after.sav');
+const haveRuntime = existsSync(runtimeSample);
 
-describe.skipIf(!existsSync(runtimeSample))('save captured from the live game', () => {
-  const save = parseSave(decodeSave(new Uint8Array(readFileSync(runtimeSample))).payload);
+describe.skipIf(!haveRuntime)('save captured from the live game', () => {
+  const save = haveRuntime
+    ? parseSave(decodeSave(new Uint8Array(readFileSync(runtimeSample))).payload)
+    : ({} as ReturnType<typeof parseSave>);
 
   it('matches the values the game serialiser logged', () => {
     const total = Object.fromEntries(save.stats.total.map((s) => [s.name, s.value]));

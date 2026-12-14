@@ -7,13 +7,18 @@ import { applyUnlocks, type UnlockPlan } from '../src/patch';
 
 const root = resolve(__dirname, '..');
 const sample = resolve(root, 'research/samples/retail_WentTheFox.sav');
+const have = existsSync(sample);
 const ALL: UnlockPlan = { story: true, quickPlay: true, extras: true };
 
-describe.skipIf(!existsSync(sample))('patch', () => {
-  const file = new Uint8Array(readFileSync(sample));
-  const original = decodeSave(file);
-  const result = applyUnlocks(original.payload, ALL);
-  const save = parseSave(result.payload);
+describe.skipIf(!have)('patch', () => {
+  const file = have ? new Uint8Array(readFileSync(sample)) : new Uint8Array();
+  const original = have
+    ? decodeSave(file)
+    : { variant: 'retail' as const, payload: new Uint8Array() };
+  const result = have
+    ? applyUnlocks(original.payload, ALL)
+    : { payload: new Uint8Array(), edits: [] as { offset: number; size: number }[] };
+  const save = have ? parseSave(result.payload) : ({} as ReturnType<typeof parseSave>);
 
   it('completes all 72 events', () => {
     const events = save.season.episodes.flatMap((e) => e.events);

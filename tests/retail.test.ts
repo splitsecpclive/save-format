@@ -36,7 +36,7 @@ describe('policy', () => {
     const mod = await import('../src/reloaded');
     expect(Object.keys(mod).sort()).toEqual(['decode', 'looksReloaded']);
   });
-  it('convert refuses every reloaded target', () => {
+  it.skipIf(!have)('convert refuses every reloaded target', () => {
     const raw = new Uint8Array(readFileSync(sample));
     expect(() => convert(raw, 'reloaded')).toThrow();
   });

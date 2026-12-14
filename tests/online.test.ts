@@ -22,9 +22,13 @@ function creds(payload: Uint8Array): { login: string; password: string } {
   };
 }
 
-describe.skipIf(!existsSync(sample))('online block editing', () => {
-  const file = new Uint8Array(readFileSync(sample));
-  const original = decodeSave(file);
+const have = existsSync(sample);
+
+describe.skipIf(!have)('online block editing', () => {
+  const file = have ? new Uint8Array(readFileSync(sample)) : new Uint8Array();
+  const original = have
+    ? decodeSave(file)
+    : { variant: 'retail' as const, payload: new Uint8Array() };
 
   it('accepts credentials up to 16 characters and rejects longer ones', () => {
     expect(MAX_CREDENTIAL_LENGTH).toBe(16);
