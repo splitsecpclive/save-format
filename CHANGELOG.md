@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.1](https://github.com/splitsecpclive/save-format/compare/v1.2.0...v1.2.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* start SaveBuilder from a real brand-new profile ([#7](https://github.com/splitsecpclive/save-format/issues/7)) ([7046dc6](https://github.com/splitsecpclive/save-format/commit/7046dc6bc052b76431fb48489f7ef91638e0ef7b))
+
 ## [1.2.0](https://github.com/splitsecpclive/save-format/compare/v1.1.0...v1.2.0) (2026-12-15)
 
 
