@@ -101,14 +101,27 @@ describe('takedown table', () => {
 });
 
 describe('track records', () => {
-  it('reads a set record as two words', () => {
+  const lh2 = (p: Uint8Array) => child(root(p), keyOf('TrackRecords'))!.offset + 8 + 8 + 4 * 12;
+
+  it('reads a set odd record, which keeps its padding word', () => {
     const p = copy();
-    const tr = child(root(p), keyOf('TrackRecords'))!;
-    const o = tr.offset + 8 + 8 + 4 * 12; // the LH2 record
+    view(p).setUint32(lh2(p) + 12 + 4, 0x11223344, true); // the record after LH2
+    const records = parseSave(p).trackRecords.records;
+    expect(records).toHaveLength(200);
+    expect(records[5].value).toBe(0x11223344);
+  });
+
+  it('reads a set LH record, which the game writes without the padding word', () => {
+    const p = copy();
+    const o = lh2(p);
     view(p).setUint32(o + 4, 0x11223344, true);
-    view(p).setUint32(o + 8, 0x55, true);
-    const rec = parseSave(p).trackRecords.records[4];
-    expect(rec).toEqual({ key: keyOf('LH2'), name: 'LH2', low: 0x11223344, high: 0x55 });
+    const shorter = new Uint8Array(p.length - 4);
+    shorter.set(p.subarray(0, o + 8));
+    shorter.set(p.subarray(o + 12), o + 8);
+    const records = parseSave(shorter).trackRecords.records;
+    expect(records).toHaveLength(200);
+    expect(records[4]).toEqual({ key: keyOf('LH2'), name: 'LH2', value: 0x11223344 });
+    expect(records.map((r) => r.key)).toEqual(parseSave(base).trackRecords.records.map((r) => r.key));
   });
 
   it('keeps the record order of the file', () => {

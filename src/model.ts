@@ -69,8 +69,9 @@ export interface SeasonInfo {
     tableBytes: number;
     /**
      * `championshipTable`: for each of the eight players, one 16-bit result per episode
-     * (`null` while unset, stored as 0xFFFF). Layout verified on a fresh profile; what a
-     * set value means (points or finishing place) is not known yet.
+     * (`null` while unset, stored as 0xFFFF). A set value is the finishing place counted
+     * from 0, so the race gives `8 - value` championship points (matched against the
+     * leaderboard of one played save).
      */
     table: ChampionshipRow[];
   };
@@ -86,9 +87,8 @@ export interface ChampionshipRow {
 export interface TrackRecord {
   key: number;
   name: string | null;
-  /** The 8 bytes after the key, as two little-endian words. All zero until a record is set. */
-  low: number;
-  high: number;
+  /** The 32-bit word after the key; zero until a record is set. Its meaning is not known. */
+  value: number;
 }
 
 export interface ControlBinding {
@@ -485,20 +485,23 @@ function takedownTable(p: Uint8Array, gp: SaveNode | undefined): number[][] {
   return rows;
 }
 
-const RECORD_SIZE = 12; // key + 8 bytes
-
+/**
+ * Records are a key and a 32-bit word, followed in most cases by a zero word. The odd
+ * records (`RSn`) always have it; the even ones (`LHn`) only while their value is zero.
+ */
 function trackRecords(p: Uint8Array, node: SaveNode | undefined): TrackRecord[] {
   const version = node ? value(node, keyOf('Version')) : undefined;
   if (!node || !version || version.offset !== node.offset + 8) return [];
-  const a = version.offset + version.size;
   const b = node.offset + node.size - 4;
-  if (b < a || (b - a) % RECORD_SIZE !== 0) return [];
   const out: TrackRecord[] = [];
-  for (let o = a; o < b; o += RECORD_SIZE) {
+  let o = version.offset + version.size;
+  while (o + 8 <= b) {
     const key = u32le(p, o);
-    out.push({ key, name: nameOf(key), low: u32le(p, o + 4), high: u32le(p, o + 8) });
+    out.push({ key, name: nameOf(key), value: u32le(p, o + 4) });
+    o += 8;
+    if (o + 4 <= b && u32le(p, o) === 0) o += 4;
   }
-  return out;
+  return o === b ? out : [];
 }
 
 export function parseSave(payload: Uint8Array): ParsedSave {

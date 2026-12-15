@@ -332,10 +332,10 @@ describe('unlockables and garage for a new profile', () => {
 });
 
 describe('track records, decals and controls for a new profile', () => {
-  it('track records are a version and 200 twelve-byte records, all zero', () => {
+  it('track records are a version and 200 records, all zero and padded to twelve bytes', () => {
     expect(save.trackRecords.version).toBeCloseTo(1.08, 5);
     expect(save.trackRecords.records).toHaveLength(200);
-    expect(save.trackRecords.records.every((r) => r.low === 0 && r.high === 0)).toBe(true);
+    expect(save.trackRecords.records.every((r) => r.value === 0)).toBe(true);
     expect(save.trackRecords.bytes).toBe(8 + 200 * 12);
   });
 
