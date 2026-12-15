@@ -1,7 +1,7 @@
 /**
  * Saves built in code, so no test needs a real player's file.
  *
- * Every one starts from the library's default profile (online login "Player") and sets
+ * Every one starts from the library's new profile (online login "Player") and sets
  * placeholder credentials only. `tests/builder.test.ts` checks that no profile here holds
  * anything that looks like a real login.
  */
@@ -21,6 +21,7 @@ export const toReloaded = (payload: Uint8Array): Uint8Array => xorStream(payload
 /** A career in progress: some wins, a lost elite race, a championship table, records, decals. */
 export function played(variant: Variant = 'retail'): SaveBuilder {
   const b = SaveBuilder.fresh(variant)
+    .defaultControls()
     .onlineLogin(PLACEHOLDER_LOGIN)
     .onlinePassword(PLACEHOLDER_PASSWORD)
     .set('Online/RaceForm', 12)

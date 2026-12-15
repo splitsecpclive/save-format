@@ -1,19 +1,31 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SaveBuilder, buildSave } from '../src/builder';
-import { decodeSave, encodePayload } from '../src/payload';
 import { parseSave } from '../src/model';
-import { renameProfile } from '../src/profile';
 import { hashKey } from '../src/container';
 
-const fixture = new Uint8Array(readFileSync(new URL('./fixtures/fresh.sav', import.meta.url)));
-const freshPayload = decodeSave(fixture).payload;
+
+const read = (name: string) => new Uint8Array(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));
 
 describe('building a save from nothing', () => {
-  it('reproduces the fresh profile byte for byte, apart from the online login', () => {
-    const expected = encodePayload('retail', renameProfile(freshPayload, 'Player'));
-    expect(expected.length).toBe(57539);
-    expect(SaveBuilder.fresh('retail').build()).toEqual(expected);
+  it('reproduces a brand-new Steam profile byte for byte, apart from the online login', () => {
+    const real = read('new-profile.sav');
+    expect(SaveBuilder.fresh('retail').onlineLogin('CleanTest').build()).toEqual(real);
+    expect(SaveBuilder.fresh('retail').build().length).toBe(real.length - 3);
+  });
+
+  it('reproduces the profile the game writes after the Controls screen was opened', () => {
+    const real = read('new-profile-controls.sav');
+    const b = SaveBuilder.fresh('retail').onlineLogin('CleanTest').set('GameProgression/HasPlayedTutorial', true).defaultControls();
+    expect(b.build()).toEqual(real);
+    expect(b.bindings(0)).toHaveLength(57);
+    expect(b.bindings(1)).toHaveLength(57);
+  });
+
+  it('starts with no bindings stored, as the game does', () => {
+    const b = SaveBuilder.fresh();
+    expect(b.bindings(0)).toEqual([]);
+    expect(parseSave(b.payload()).controls.configs).toEqual([]);
   });
 
   it('writes revised as the plain payload and refuses to write Reloaded', () => {
@@ -104,7 +116,7 @@ describe('what the builder writes is what the parser reads', () => {
   });
 
   it('control bindings', () => {
-    const b = SaveBuilder.fresh();
+    const b = SaveBuilder.fresh().defaultControls();
     const set = b.bindings(0);
     expect(set.length).toBeGreaterThanOrEqual(5);
     set[0] = { ...set[0], input: 0x41 };

@@ -17,7 +17,8 @@ describe('model: a career in progress', () => {
   });
 
   it('reads settings', () => {
-    expect(save.settings.audioVolume).toBe(1);
+    expect(save.settings.audioVolume).toBe(0.75);
+    expect(save.settings.musicVolume).toBe(0.75);
     expect(save.settings.brightness).toBeCloseTo(0.5);
     expect(save.settings.controlVariation).toBe('Controller Config A');
     expect(save.settings.vibrationEnabled).toBe(true);
@@ -55,7 +56,7 @@ describe('model: a career in progress', () => {
   it('reads garage favourites and unlock flags', () => {
     expect(save.garage.cars).toHaveLength(84);
     expect(save.garage.cars.every((c) => c.name)).toBe(true);
-    expect(save.garage.favouriteVehicles.slice(0, 2)).toEqual(['Musclecar_01', 'Musclecar_01']);
+    expect(save.garage.favouriteVehicles.slice(0, 2)).toEqual([null, 'Musclecar_01']);
     expect(save.unlockables.flags).toHaveLength(16);
   });
 
