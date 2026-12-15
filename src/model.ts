@@ -87,7 +87,11 @@ export interface ChampionshipRow {
 export interface TrackRecord {
   key: number;
   name: string | null;
-  /** The 32-bit word after the key; zero until a record is set. Its meaning is not known. */
+  /**
+   * The 32-bit word after the key; zero until a record is set. For an `RS` record it is
+   * 100000000 minus the best time in hundredths of a second; what an `LH` record holds is
+   * not known.
+   */
   value: number;
 }
 
