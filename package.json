@@ -1,6 +1,6 @@
 {
   "name": "@splitsecpclive/save-format",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Read, edit, rename and convert Split/Second save files (retail, Revised and Reloaded)",
   "license": "MIT",
   "type": "module",
