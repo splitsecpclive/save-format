@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/splitsecpclive/save-format/compare/v1.1.0...v1.2.0) (2026-12-15)
+
+
+### Features
+
+* build whole saves from data with SaveBuilder ([#5](https://github.com/splitsecpclive/save-format/issues/5)) ([6919a9e](https://github.com/splitsecpclive/save-format/commit/6919a9e230f7d9a4bdad300122915d177c4b14e6))
+
 ## [1.1.0](https://github.com/splitsecpclive/save-format/compare/v1.0.0...v1.1.0) (2026-12-15)
 
 
