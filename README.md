@@ -50,15 +50,18 @@ written back as retail because Reloaded is decode-only by policy.
 
 ## Building a save from data
 
-`SaveBuilder` writes a whole save without an existing file. It starts from the default profile
-a new game writes (`SaveBuilder.fresh()`) or from a save you give it (`fromFile`, `fromPayload`),
-and every field the parser reads can be set.
+`SaveBuilder` writes a whole save without an existing file. It starts from a brand-new profile
+exactly as the Steam game first writes it (`SaveBuilder.fresh()`; the online login is "Player")
+or from a save you give it (`fromFile`, `fromPayload`), and every field the parser reads can be set.
+A new profile stores no key bindings: the game writes them once the Controls screen has been
+opened, which `defaultControls()` reproduces.
 
 ```ts
 import { SaveBuilder, filenameForProfile } from '@splitsecpclive/save-format';
 
 const b = SaveBuilder.fresh('revised')          // 'retail' | 'revised'; Reloaded is never written
   .onlineLogin('Player')
+  .defaultControls()                            // the game's default key layout (optional)
   .event(0, 0, { position: 0, score: 0, time: 91.5, shownUnlockedAnim: true })
   .episode(0, { playOrder: 0, playedComingUpMovie: true })
   .lastPositions([0, 2, 1])
@@ -82,9 +85,10 @@ const name = filenameForProfile('Player');      // the file name is the profile 
   `setRecords`), the championship table (`championship`) and the takedown counters (`takedowns`).
   Each writes exactly the bytes the game writes, and each leaves the file unchanged when given the
   data it read (the tests check this on every sample).
-- Everything not set keeps the default profile's value. What stays as the default profile wrote it
+- Everything not set keeps the new profile's value. What stays as the game wrote it
   and is not understood: the unnamed members (their meaning is unknown), the 45,180-byte control
-  block beyond the first two binding sets (the game leaves unused memory there), the takedown
+  block beyond the first two binding sets (the game leaves uninitialised memory there, so it is
+  not reproducible; `ControllersMap` holds such a value until the Controls screen is opened), the takedown
   counters until `takedowns` is given a table, the stat blocks, the quick-play reminders, the
   online block's `RaceForm` values, the garage palettes and the DLC flags.
 - The profile name is not in the payload. `onlineLogin` is the online account name, which the file
@@ -108,21 +112,26 @@ const name = filenameForProfile('Player');      // the file name is the profile 
 The field layout and evidence are documented in the save-converter repository's
 `docs/save-fields.md` and `docs/save-format.md`.
 
-`tests/fixtures/fresh.sav` is a real, never-played retail profile written by the game.
-`tests/fresh.test.ts` asserts what it contains (defaults, the layouts of the championship table,
-takedown table and track records, the controller maps), so the tests double as a record of what
-the game writes for a new profile and are the first place to check a claim.
+The fixtures in `tests/fixtures/` are real retail saves written by the game:
+
+- `new-profile.sav` is a brand-new Steam profile ("CleanTest") as first written, and
+  `new-profile-controls.sav` the same profile after the Controls screen was opened and left. The
+  builder reproduces both byte for byte (the second with `defaultControls()`), and its template is
+  generated from them (`scripts/gen-template.mjs`). They are what a new profile looks like.
+- `fresh.sav` is a lightly used profile, not a new one: it has changed volumes, the tutorial
+  played, a favourite car and a custom key layout. `tests/fresh.test.ts` asserts what it contains
+  (the layouts of the championship table, takedown table and track records, the controller maps).
 
 ## Development
 
 ```sh
 pnpm install
 pnpm test        # every test runs on saves built in code (tests/synthetic.ts) and on the
-                 # committed tests/fixtures/fresh.sav; nothing skips
+                 # committed fixtures in tests/fixtures; nothing skips
 SAVE_SAMPLES=~/saves pnpm test tests/samples.test.ts   # the same identity checks on real saves
 pnpm typecheck
 pnpm build
-node scripts/gen-template.mjs   # regenerate src/template.ts from tests/fixtures/fresh.sav
+node scripts/gen-template.mjs   # regenerate src/template.ts from the new-profile fixtures
 ```
 
 Releases are automated with conventional commits via release-please; merging a

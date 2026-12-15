@@ -1,7 +1,9 @@
-// A real, never-played retail profile written by the game (tests/fixtures/fresh.sav, supplied by
-// the project maintainer on 2026-12-15). Everything asserted here was read off that file, so these
-// tests double as the record of what a fresh profile looks like. Values that only a played
-// profile can explain are noted as such in docs/save-fields.md, not asserted here.
+// A real retail profile written by the game (tests/fixtures/fresh.sav, supplied by the project
+// maintainer on 2026-12-15). It is lightly used, not new: the maintainer had changed the volumes,
+// played the tutorial, picked a favourite car and rebound the keys (checked against a brand-new
+// Steam profile, tests/fixtures/new-profile.sav). Everything asserted here was read off that file,
+// so these tests are a record of what a profile contains. Values that only a played profile can
+// explain are noted as such in docs/save-fields.md, not asserted here.
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { decodeSave, encodePayload } from '../src/payload';

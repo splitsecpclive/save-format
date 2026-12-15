@@ -1,14 +1,14 @@
 /**
  * Build a save from data, with every field exposed.
  *
- * `SaveBuilder.fresh()` starts from the default profile (the fields a new game writes) and
+ * `SaveBuilder.fresh()` starts from a new profile as the game first writes it and
  * `SaveBuilder.fromFile()` from an existing save. Any field can be read or written by its path
  * (`SeasonMode/Episode0/Event0/Position`), and the blocks the game packs into raw bytes
  * (control bindings, decals, track records, the championship table, takedown counters) have
  * typed accessors. `build()` writes the file for any variant.
  *
  * The builder never guesses: a field that is not in the profile is an error, and values are
- * checked against the field's type. Whatever is not set keeps the default profile's bytes.
+ * checked against the field's type. Whatever is not set keeps the new profile's bytes.
  */
 import { hashKey, keyOf, nameOf } from './container';
 import { detect } from './detect';
@@ -17,7 +17,7 @@ import { decodeSave, encodePayload } from './payload';
 import { validateOnlineLogin } from './online';
 import { parseSave, type ControlBinding } from './model';
 import type { Variant } from './save';
-import { TEMPLATE_BASE64 } from './template';
+import { DEFAULT_CONTROLS_BASE64, TEMPLATE_BASE64 } from './template';
 import {
   encodeLeaf, leafValue, nth, parseSegment, readTree, segmentKey, segmentName, writeTree,
   type Branch, type Item, type Leaf, type Raw, type Tree, type Value,
@@ -97,7 +97,11 @@ const raw = (bytes: Uint8Array): Raw => ({ type: 'raw', bytes });
 export class SaveBuilder {
   private constructor(private tree: Tree, public variant: Variant) {}
 
-  /** A new profile as the game writes it, with the online login "Player". */
+  /**
+   * A new profile exactly as the game first writes it, with the online login "Player". It stores
+   * no key bindings yet: the game writes those once the Controls screen has been opened, which
+   * `defaultControls()` does for you.
+   */
   static fresh(variant: Variant = 'retail'): SaveBuilder {
     return new SaveBuilder(readTree(decode64(TEMPLATE_BASE64)), variant === 'reloaded' ? 'retail' : variant);
   }
@@ -405,6 +409,20 @@ export class SaveBuilder {
     return blob;
   }
 
+  /**
+   * What the game stores once the Controls screen has been opened and left without changes:
+   * its two default control sets (keyboard page 0 on the arrow keys, page 1 on W, A, S, D, each
+   * with the joypad defaults) and `ControllersMap` 3. Bytes taken from a real Steam profile.
+   */
+  defaultControls(): this {
+    const blob = this.controlBlob();
+    const defaults = decode64(DEFAULT_CONTROLS_BASE64);
+    const out = blob.bytes.slice();
+    out.set(defaults, 0);
+    blob.bytes = out;
+    return this.set('Controls/Controls/ControllersMap', 3);
+  }
+
   /** The bindings of control set `index`, as stored. */
   bindings(index: number): ControlBinding[] {
     return parseSave(this.payload()).controls.configs[index]?.bindings ?? [];
@@ -454,7 +472,7 @@ export class SaveBuilder {
   }
 }
 
-/** Build a save in one go: the default profile, ready to write. The file name is up to the caller. */
+/** Build a save in one go: a new profile, ready to write. The file name is up to the caller. */
 export function buildSave(options: { onlineLogin?: string; variant?: Variant } = {}): Uint8Array {
   const b = SaveBuilder.fresh(options.variant);
   if (options.onlineLogin !== undefined) b.onlineLogin(options.onlineLogin);
