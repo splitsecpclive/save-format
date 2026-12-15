@@ -83,6 +83,8 @@ const name = filenameForProfile('Player');      // the file name is the profile 
 - Typed helpers cover the blocks the game packs into raw bytes: control bindings (`bindings`,
   `setBindings`), the decal flags (`decals`, `setDecals`), the track records (`records`,
   `setRecords`), the championship table (`championship`) and the takedown counters (`takedowns`).
+  Decals 47 and 48 are not honoured: no real save has them set, and the game cleared 47 when it
+  rewrote a built save.
   Each writes exactly the bytes the game writes, and each leaves the file unchanged when given the
   data it read (the tests check this on every sample).
 - Everything not set keeps the new profile's value. What stays as the game wrote it

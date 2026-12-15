@@ -389,7 +389,12 @@ export class SaveBuilder {
     return Array.from({ length: DECAL_COUNT }, (_, i) => i + 1).filter((n) => bytes[4 + n] === 1);
   }
 
-  /** Mark exactly these decals (1..48) as earned. */
+  /**
+   * Mark exactly these decals (1..48) as earned. The game honours 1..46 only: no real save has
+   * 47 or 48 set (even fully unlocked ones), and the Steam game cleared 47 on its next write
+   * (verified: it changed that one byte of a built save and nothing else). It seems to work those
+   * two out itself ("Have We Met Before?" needs a Pure save).
+   */
   setDecals(numbers: number[]): this {
     const { branch, bytes } = this.decalBlock();
     const out = bytes.slice();
