@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { decodeSave } from '../src/payload';
 import { parseSave } from '../src/model';
-import { child, children, hashKey, keyOf, parseContainer, value } from '../src/container';
+import { child, children, hashKey, keyOf, nameOf, parseContainer, value } from '../src/container';
 
 const base = decodeSave(new Uint8Array(readFileSync(new URL('./fixtures/fresh.sav', import.meta.url)))).payload;
 const copy = () => base.slice();
@@ -26,6 +26,20 @@ describe('hashKey', () => {
   it('agrees with the generated name table for known members', () => {
     for (const name of ['Online', 'Garage', 'Unlockables', 'PaletteIndex', 'Musclecar_01']) {
       expect(hashKey(name)).toBe(keyOf(name));
+    }
+  });
+});
+
+describe('cars only Revised has', () => {
+  it('are named both ways, with the keys a Revised save stores', () => {
+    for (const [key, name] of [
+      [0x71cda45d, 'Musclecar_17'],
+      [0x63a7bacb, 'Supercar_19'],
+      [0xbebf2a33, 'Truck_09'],
+      [0x3288bed7, 'Unique_23'],
+    ] as const) {
+      expect(nameOf(key)).toBe(name);
+      expect(keyOf(name)).toBe(key);
     }
   });
 });
