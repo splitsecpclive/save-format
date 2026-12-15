@@ -2,9 +2,12 @@ import { crypt } from './cipher';
 import { detect } from './detect';
 
 /**
- * The profile name is stored once in the payload as `20 e5 a1 <u16 LE length> <ASCII name>`,
- * directly followed by the next record (nothing after it holds an offset, so the file can grow
- * or shrink; the three profiles seen differ only in this field and in length).
+ * The game takes the profile name from the file name (`filenameForProfile`), not from the
+ * payload (verified in game: a file named for one profile holding a different login is listed
+ * under the file name). What this module edits is the online login, stored once in the payload
+ * as `20 e5 a1 <u16 LE length> <ASCII name>`: the tail of the `RVLogin` key, then its string. It
+ * is directly followed by the next record (nothing after it holds an offset, so the file can
+ * grow or shrink). The names `readProfileName`/`renameProfile` are kept for compatibility.
  */
 const ANCHOR = [0x20, 0xe5, 0xa1];
 export const MAX_PROFILE_LENGTH = 32;
@@ -44,7 +47,7 @@ export function validateProfileName(name: string): string | null {
   return null;
 }
 
-/** Same variant out as in; only the name field (and its length) changes. */
+/** Rewrite the stored online login. Same variant out as in; only that field (and its length) changes. */
 export function renameProfile(file: Uint8Array, name: string): Uint8Array {
   const bad = validateProfileName(name);
   if (bad) throw new Error(bad);

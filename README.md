@@ -28,9 +28,11 @@ const save = parseSave(payload);
 const unlocked = applyUnlocks(payload, { story: true, quickPlay: false, extras: true });
 const outBytes = encodePayload(variant, unlocked.payload);
 
-// Rename the profile and get the matching `_<hex>.sav` filename.
-const renamed = renameProfile(outBytes, 'NewProfile');
+// The profile name is the file name (`_<hex of the name>.sav`); the game takes it from there.
 const filename = filenameForProfile('NewProfile');
+// The save also stores an online login. `renameProfile` rewrites that stored field only; it
+// may differ from the file name (checked in the game: it listed the file name as the profile).
+const relabelled = renameProfile(outBytes, 'NewLogin');
 
 // Convert between retail and Revised (Reloaded is decode-only and can be
 // repaired to retail; writing Reloaded is never offered).
@@ -46,6 +48,48 @@ const swapped = copyOnlineCredentials(payload, myOwnSavePayload);
 (XOR cipher) or Revised (plain) saves; a Reloaded payload edited in place is
 written back as retail because Reloaded is decode-only by policy.
 
+## Building a save from data
+
+`SaveBuilder` writes a whole save without an existing file. It starts from the default profile
+a new game writes (`SaveBuilder.fresh()`) or from a save you give it (`fromFile`, `fromPayload`),
+and every field the parser reads can be set.
+
+```ts
+import { SaveBuilder, filenameForProfile } from '@splitsecpclive/save-format';
+
+const b = SaveBuilder.fresh('revised')          // 'retail' | 'revised'; Reloaded is never written
+  .onlineLogin('Player')
+  .event(0, 0, { position: 0, score: 0, time: 91.5, shownUnlockedAnim: true })
+  .episode(0, { playOrder: 0, playedComingUpMovie: true })
+  .lastPositions([0, 2, 1])
+  .championship({ leaderboard: [{ playerIndex: 0, points: 8 }], table: [[0, null /* ... */]] })
+  .stat('Total', 'Crashes', 1_000_000_042)      // totals and bests store value + 1e9
+  .setRecords([{ slot: 0, id: 0x5a17c0de, best: 99_989_300 }])
+  .setDecals([1, 47])
+  .favouriteVehicle(1, 'Musclecar_01')
+  .set('Settings/Settings/Difficulty', 2)       // any field, by path
+  .unlock({ story: true, quickPlay: true, extras: true });
+
+const file = b.build();                         // the bytes for the game
+const name = filenameForProfile('Player');      // the file name is the profile name
+```
+
+- Fields are addressed by path (`SeasonMode/Episode3/Event2/Position`); `fields()` lists every
+  path with its type and value. A repeated member is `Name@1`, an unnamed one `#<key in hex>`.
+  A path that does not exist, or a value of the wrong type or range, throws.
+- Typed helpers cover the blocks the game packs into raw bytes: control bindings (`bindings`,
+  `setBindings`), the decal flags (`decals`, `setDecals`), the track records (`records`,
+  `setRecords`), the championship table (`championship`) and the takedown counters (`takedowns`).
+  Each writes exactly the bytes the game writes, and each leaves the file unchanged when given the
+  data it read (the tests check this on every sample).
+- Everything not set keeps the default profile's value. What stays as the default profile wrote it
+  and is not understood: the unnamed members (their meaning is unknown), the 45,180-byte control
+  block beyond the first two binding sets (the game leaves unused memory there), the takedown
+  counters until `takedowns` is given a table, the stat blocks, the quick-play reminders, the
+  online block's `RaceForm` values, the garage palettes and the DLC flags.
+- The profile name is not in the payload. `onlineLogin` is the online account name, which the file
+  stores separately.
+
 ## API
 
 | Export | Purpose |
@@ -53,8 +97,10 @@ written back as retail because Reloaded is decode-only by policy.
 | `detect`, `decodeSave`, `encodePayload`, `outputVariant` | Variant detection and payload encode/decode |
 | `parseContainer`, `parseSave`, `inspect`, `summarize` | Tolerant container and typed model (including the championship table, takedown table and track records) |
 | `hashKey` | The key the game stores for a member name, for names the generated table lacks |
+| `SaveBuilder`, `buildSave` | Build or edit a whole save: any field by path, plus helpers for the packed blocks |
 | `applyUnlocks` | Complete story / unlock cars and DLC flags in place |
-| `renameProfile`, `readProfileName`, `validateProfileName`, `filenameForProfile`, `profileFromFilename` | Profile name and filename helpers |
+| `filenameForProfile`, `profileFromFilename` | The profile name is the file name |
+| `renameProfile`, `readProfileName`, `validateProfileName` | The online login stored in the file (the game does not use it as the profile name) |
 | `setOnlineCredentials`, `copyOnlineCredentials`, `validateOnlineLogin`, `validateOnlinePassword` | Online account credentials (up to 16 characters) |
 | `setOnlineRaceForm` | Set `Online/RaceForm` (and optional `RaceFormGuide`) in place |
 | `convert`, `actionsFor`, `TRANSITIONS` | retail ⇄ Revised and Reloaded → retail |
@@ -71,10 +117,12 @@ the game writes for a new profile and are the first place to check a claim.
 
 ```sh
 pnpm install
-pnpm test        # tests/fixtures/fresh.sav is committed and always runs; larger samples in
-                 # research/samples/ are gitignored and their tests skip if absent
+pnpm test        # every test runs on saves built in code (tests/synthetic.ts) and on the
+                 # committed tests/fixtures/fresh.sav; nothing skips
+SAVE_SAMPLES=~/saves pnpm test tests/samples.test.ts   # the same identity checks on real saves
 pnpm typecheck
 pnpm build
+node scripts/gen-template.mjs   # regenerate src/template.ts from tests/fixtures/fresh.sav
 ```
 
 Releases are automated with conventional commits via release-please; merging a

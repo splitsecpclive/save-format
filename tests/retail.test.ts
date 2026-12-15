@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
 import { decode, encode } from '../src/retail';
 import { detect, filenameForProfile, profileFromFilename } from '../src/detect';
 import { actionsFor, convert } from '../src/convert';
 import { inspect, summarize } from '../src/inspect';
+import { fresh, played, toReloaded, unlocked } from './synthetic';
 
-const sample = new URL('../research/samples/retail_WentTheFox.sav', import.meta.url);
-const have = existsSync(sample);
-
-describe.skipIf(!have)('retail sample', () => {
-  const raw = () => new Uint8Array(readFileSync(sample));
+describe('retail save', () => {
+  const raw = () => played().build();
   it('round-trips byte-exactly', () => {
     expect(encode(decode(raw()))).toEqual(raw());
   });
@@ -36,30 +33,28 @@ describe('policy', () => {
     const mod = await import('../src/reloaded');
     expect(Object.keys(mod).sort()).toEqual(['decode', 'looksReloaded']);
   });
-  it.skipIf(!have)('convert refuses every reloaded target', () => {
-    const raw = new Uint8Array(readFileSync(sample));
-    expect(() => convert(raw, 'reloaded')).toThrow();
+  it('convert refuses every reloaded target', () => {
+    expect(() => convert(played().build(), 'reloaded')).toThrow();
   });
 });
 
-describe.skipIf(!have)('inspect', () => {
+describe('inspect', () => {
   it('reports contents and does not touch the input', () => {
-    const raw = new Uint8Array(readFileSync(sample));
+    const raw = played().build();
     const copy = raw.slice();
     const i = inspect(raw);
     expect(i.magic).toBe('0xcdab0df0');
-    expect(i.size).toBe(57543);
+    expect(i.size).toBe(raw.length);
     expect(i.strings.some((s) => s.text.includes('Controller Config'))).toBe(true);
     expect(summarize(i)).toContain('Variant: retail');
     expect(raw).toEqual(copy);
   });
 });
 
-const revisedSample = new URL('../research/samples/revised_WentTheFox_fresh.sav', import.meta.url);
-describe.skipIf(!have || !existsSync(revisedSample))('retail <-> revised', () => {
-  const retailRaw = () => new Uint8Array(readFileSync(sample));
-  const revisedRaw = () => new Uint8Array(readFileSync(revisedSample));
-  it('detects the Revised sample', () => expect(detect(revisedRaw())).toBe('revised'));
+describe('retail <-> revised', () => {
+  const retailRaw = () => played().build('retail');
+  const revisedRaw = () => played('revised').build();
+  it('detects the Revised save', () => expect(detect(revisedRaw())).toBe('revised'));
   it('revised -> retail -> revised is byte-exact', () => {
     expect(convert(convert(revisedRaw(), 'retail'), 'revised')).toEqual(revisedRaw());
   });
@@ -70,28 +65,33 @@ describe.skipIf(!have || !existsSync(revisedSample))('retail <-> revised', () =>
     expect(detect(convert(retailRaw(), 'revised'))).toBe('revised');
     expect(detect(convert(revisedRaw(), 'retail'))).toBe('retail');
   });
+  it('a retail and a revised build of the same data hold the same payload', () => {
+    expect(convert(retailRaw(), 'revised')).toEqual(revisedRaw());
+  });
   it('refuses a conversion to the same variant', () => {
     expect(() => convert(revisedRaw(), 'revised')).toThrow();
   });
 });
 
-const ext = (n: string) => new URL(`../research/samples/${n}`, import.meta.url);
-const haveExt = existsSync(ext('_57656e74546865466f78.sav'));
-describe.skipIf(!haveExt)('reloaded sample and other profiles', () => {
-  const load = (n: string) => new Uint8Array(readFileSync(ext(n)));
-  it('detects the Reloaded save and repairs it to retail', async () => {
-    const raw = load('_57656e74546865466f78.sav');
+describe('reloaded saves and other profiles', () => {
+  it('detects a Reloaded save and repairs it to retail', async () => {
+    const payload = played().payload();
+    const raw = toReloaded(payload);
     expect(detect(raw)).toBe('reloaded');
     expect(actionsFor('reloaded')).toEqual(['retail']);
     const fixed = convert(raw, 'retail');
     expect(detect(fixed)).toBe('retail');
     expect(fixed.length).toBe(raw.length);
+    expect(convert(fixed, 'revised')).toEqual(payload);
     const { decode: decodeReloaded } = await import('../src/reloaded');
-    expect(convert(fixed, 'revised')).toEqual(decodeReloaded(raw).payload);
+    expect(decodeReloaded(raw).payload).toEqual(payload);
   });
-  it('a retail save from every other profile is detected as retail and round-trips', () => {
-    for (const n of ['_444a44617669643938.sav', 'old__414d5854657374.sav', 'old__444a44617669643938.sav']) {
-      const raw = load(n);
+  it('rejects a file that is none of the variants', () => {
+    expect(() => detect(new Uint8Array(200).fill(7))).toThrow();
+  });
+  it('retail saves of every shape are detected as retail and round-trip', () => {
+    for (const b of [fresh(), played(), unlocked()]) {
+      const raw = b.build();
       expect(detect(raw)).toBe('retail');
       expect(convert(convert(raw, 'revised'), 'retail')).toEqual(raw);
     }
