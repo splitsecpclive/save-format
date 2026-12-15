@@ -92,10 +92,15 @@ export interface TrackRecord {
 }
 
 export interface ControlBinding {
+  /** Keyboard key as a Windows virtual-key code (US layout position); 0 = unbound. */
   input: number;
+  /** Joypad button or axis number, despite the name. */
   device: number;
+  /** Joypad input kind: 0 button, 1 axis, 2 D-pad, 3 none. */
   type: number;
+  /** D-pad angle in degrees. */
   value: number;
+  /** Action id: 42 throttle, 43 brake, 44/45 left/right, 65/66 powerplays, 56-59 look, 50 camera, 52 replay. */
   action: number;
 }
 
