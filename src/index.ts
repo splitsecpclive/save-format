@@ -6,12 +6,12 @@
  */
 export { detect, filenameForProfile, profileFromFilename } from './detect';
 export { decodeSave, encodePayload, outputVariant } from './payload';
-export { parseContainer, child, children, keyOf, nameOf, rawItems, value, values } from './container';
+export { parseContainer, child, children, hashKey, keyOf, nameOf, rawItems, value, values } from './container';
 export type { Container, SaveItem, SaveNode, SaveRaw, SaveValue } from './container';
 export { parseSave, sectionNames, decodeStat, keyLabel } from './model';
 export type {
-  ControlBinding, ControlConfig, LeaderboardRow, ParsedSave, PlayedModes, QuickPlayEntry,
-  SeasonEpisode, SeasonEvent, SeasonInfo, Stat,
+  ChampionshipRow, ControlBinding, ControlConfig, LeaderboardRow, ParsedSave, PlayedModes, QuickPlayEntry,
+  SeasonEpisode, SeasonEvent, SeasonInfo, Stat, TrackRecord,
 } from './model';
 export { applyUnlocks } from './patch';
 export type { SaveEdit, UnlockPlan, UnlockResult } from './patch';

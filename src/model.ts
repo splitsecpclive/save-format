@@ -5,7 +5,7 @@
  * hashes); see docs/save-fields.md for the evidence behind each meaning.
  */
 import {
-  child, children, keyOf, nameOf, parseContainer, rawItems, value, values,
+  child, children, hashKey, keyOf, nameOf, parseContainer, rawItems, value, values,
   type Container, type SaveNode, type SaveValue,
 } from './container';
 
@@ -67,15 +67,44 @@ export interface SeasonInfo {
     leaderboard: LeaderboardRow[];
     oldLeaderboard: LeaderboardRow[];
     tableBytes: number;
+    /**
+     * `championshipTable`: for each of the eight players, one 16-bit result per episode
+     * (`null` while unset, stored as 0xFFFF). A set value is the finishing place counted
+     * from 0, so the race gives `8 - value` championship points (matched against the
+     * leaderboard of one played save).
+     */
+    table: ChampionshipRow[];
   };
   playedGameModes: PlayedModes[];
 }
 
-export interface ControlBinding {
-  input: number;
-  device: number;
-  type: number;
+export interface ChampionshipRow {
+  player: number;
+  /** Indexed by episode (0..11); `null` when the game has not stored a result. */
+  episodes: (number | null)[];
+}
+
+export interface TrackRecord {
+  key: number;
+  name: string | null;
+  /**
+   * The 32-bit word after the key; zero until a record is set. For an `RS` record it is
+   * 100000000 minus the best time in hundredths of a second, or for a points event the best
+   * score itself; what an `LH` record holds is not known.
+   */
   value: number;
+}
+
+export interface ControlBinding {
+  /** Keyboard key as a Windows virtual-key code (US layout position); 0 = unbound. */
+  input: number;
+  /** Joypad button or axis number, despite the name. */
+  device: number;
+  /** Joypad input kind: 0 button, 1 axis, 2 D-pad, 3 none. */
+  type: number;
+  /** D-pad angle in degrees. */
+  value: number;
+  /** Action id: 42 throttle, 43 brake, 44/45 left/right, 65/66 powerplays, 56-59 look, 50 camera, 52 replay. */
   action: number;
 }
 
@@ -108,6 +137,12 @@ export interface ParsedSave {
     hasPlayedTutorial: boolean | null;
     takedowns: number | null;
     hudSlowMoFlags: number | null;
+    /**
+     * 32 units of eight 32-bit counters, each introduced by a `TakedownsTriggered` key, stored
+     * between `NumTakedownsTrigged` and `HudSlowMoFlags`. Layout verified on a fresh profile
+     * (all zero); what each counter counts is not known.
+     */
+    takedownTable: number[][];
   };
   garage: { favouriteVehicles: (string | null)[]; cars: { name: string | null; hash: number; palette: number }[] };
   unlockables: { flags: { name: string; unlocked: boolean }[]; unlocked: number };
@@ -132,7 +167,11 @@ export interface ParsedSave {
   };
   decals: { hasPureSave: boolean | null };
   quickRace: { version: number | null; reminders: Stat[]; bytes: number };
-  trackRecords: { version: number | null; lh0: number | null; bytes: number };
+  /**
+   * `Version`, then fixed 12-byte records (a key and 8 bytes). A fresh profile has 200, all zero.
+   * Empty when the block does not have that shape.
+   */
+  trackRecords: { version: number | null; lh0: number | null; bytes: number; records: TrackRecord[] };
   /** Byte ranges holding credentials, for masking in any shareable output. */
   sensitive: { start: number; end: number }[];
   coverage: number;
@@ -224,7 +263,7 @@ function statTable(n: SaveNode | undefined, entry: (v: SaveValue) => Stat): Stat
   return values(n).map(entry);
 }
 
-function season(root: SaveNode): SeasonInfo {
+function season(root: SaveNode, payload: Uint8Array): SeasonInfo {
   const s = child(root, SEASON);
   const episodes: SeasonEpisode[] = [];
   for (const node of s ? children(s) : []) {
@@ -316,6 +355,7 @@ function season(root: SaveNode): SeasonInfo {
       leaderboard: rows(board),
       oldLeaderboard: rows(oldBoard),
       tableBytes: table ? table.items.reduce((a, i) => a + i.size, 0) : 0,
+      table: championshipTable(payload, table),
     },
     playedGameModes: playedModes,
   };
@@ -403,6 +443,76 @@ function gearBox(node: SaveNode): ParsedSave['garage'] {
   return { cars, favouriteVehicles };
 }
 
+const u32le = (p: Uint8Array, o: number): number =>
+  (p[o] | (p[o + 1] << 8) | (p[o + 2] << 16) | (p[o + 3] << 24)) >>> 0;
+
+/** Bytes between a node's header (marker + key) and its closing marker. */
+function body(p: Uint8Array, n: SaveNode): [number, number] {
+  return [n.offset + 8, n.offset + n.size - 4];
+}
+
+const EPISODE_KEYS = new Map<number, number>();
+for (let i = 0; i < 12; i++) EPISODE_KEYS.set(hashKey(`episode${i}`), i);
+
+/** One 16-bit result per episode, each introduced by that episode's key (6 bytes a record). */
+function championshipTable(p: Uint8Array, table: SaveNode | undefined): ChampionshipRow[] {
+  if (!table) return [];
+  const rows: ChampionshipRow[] = [];
+  for (const node of children(table)) {
+    const m = /^player(\d+)$/.exec(node.name ?? '');
+    if (!m) continue;
+    const [a, b] = body(p, node);
+    if ((b - a) % 6 !== 0) continue;
+    const episodes: (number | null)[] = Array(12).fill(null);
+    let ok = true;
+    for (let o = a; o < b; o += 6) {
+      const episode = EPISODE_KEYS.get(u32le(p, o));
+      if (episode === undefined) {
+        ok = false;
+        break;
+      }
+      const v = p[o + 4] | (p[o + 5] << 8);
+      episodes[episode] = v === 0xffff ? null : v;
+    }
+    if (ok) rows.push({ player: Number(m[1]), episodes });
+  }
+  return rows.sort((x, y) => x.player - y.player);
+}
+
+const TAKEDOWN_UNIT = 36; // key + eight 32-bit counters
+
+/** The counters that follow `NumTakedownsTrigged`, as long as the unit key repeats. */
+function takedownTable(p: Uint8Array, gp: SaveNode | undefined): number[][] {
+  const anchor = gp ? value(gp, keyOf('NumTakedownsTrigged')) : undefined;
+  if (!gp || !anchor) return [];
+  const key = keyOf('TakedownsTriggered');
+  const end = gp.offset + gp.size - 4;
+  const rows: number[][] = [];
+  for (let o = anchor.offset + anchor.size; o + TAKEDOWN_UNIT <= end && u32le(p, o) === key; o += TAKEDOWN_UNIT) {
+    rows.push(Array.from({ length: 8 }, (_, i) => u32le(p, o + 4 + i * 4)));
+  }
+  return rows;
+}
+
+/**
+ * Records are a key and a 32-bit word, followed in most cases by a zero word. The odd
+ * records (`RSn`) always have it; the even ones (`LHn`) only while their value is zero.
+ */
+function trackRecords(p: Uint8Array, node: SaveNode | undefined): TrackRecord[] {
+  const version = node ? value(node, keyOf('Version')) : undefined;
+  if (!node || !version || version.offset !== node.offset + 8) return [];
+  const b = node.offset + node.size - 4;
+  const out: TrackRecord[] = [];
+  let o = version.offset + version.size;
+  while (o + 8 <= b) {
+    const key = u32le(p, o);
+    out.push({ key, name: nameOf(key), value: u32le(p, o + 4) });
+    o += 8;
+    if (o + 4 <= b && u32le(p, o) === 0) o += 4;
+  }
+  return o === b ? out : [];
+}
+
 export function parseSave(payload: Uint8Array): ParsedSave {
   const container = parseContainer(payload);
   const root = container.root;
@@ -465,7 +575,7 @@ export function parseSave(payload: Uint8Array): ParsedSave {
     version: container.version,
     container,
     settings,
-    season: season(root),
+    season: season(root, payload),
     stats: {
       total: statTable(gp ? child(gp, TOTAL) : undefined, statEntry),
       best: statTable(gp ? child(gp, BEST) : undefined, statEntry),
@@ -473,6 +583,7 @@ export function parseSave(payload: Uint8Array): ParsedSave {
       hasPlayedTutorial: gp ? bool(member(gp, 'HasPlayedTutorial')) : null,
       takedowns: takedownsRaw === null ? null : decodeStat(takedownsRaw),
       hudSlowMoFlags: gp ? memberInt(gp, 'HudSlowMoFlags') : null,
+      takedownTable: takedownTable(payload, gp),
     },
     garage,
     unlockables: { flags, unlocked: flags.filter((f) => f.unlocked).length },
@@ -500,6 +611,7 @@ export function parseSave(payload: Uint8Array): ParsedSave {
       version: records ? memberInt(records, 'Version') : null,
       lh0: records ? memberInt(records, 'LH0') : null,
       bytes: records ? records.items.reduce((a, i) => a + i.size, 0) : 0,
+      records: trackRecords(payload, records),
     },
     sensitive,
     coverage: container.coverage,

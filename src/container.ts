@@ -72,12 +72,46 @@ function f64(d: Uint8Array, o: number): number {
 }
 
 export function nameOf(key: number): string | null {
-  const n = NAMES[key];
-  return n ? n : null;
+  return NAMES[key] || EXTRA.get(key) || null;
 }
+
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+/**
+ * The key the game stores for a member name: the reflected CRC-32 register (init 0xffffffff,
+ * polynomial 0xedb88320) with no final inversion, i.e. `~crc32(name)` against a standard CRC-32. Unlike `keyOf` this needs no table entry, so it works for names the game
+ * executable does not spell out (the championship table's `episode0`..`episode9`: verified
+ * against a fresh profile, where all twelve episode keys match).
+ */
+export function hashKey(name: string): number {
+  let c = 0xffffffff;
+  for (let i = 0; i < name.length; i++) c = CRC_TABLE[(c ^ name.charCodeAt(i)) & 0xff] ^ (c >>> 8);
+  return c >>> 0; // the register as it stands: the complement of the standard CRC-32
+}
+
+/**
+ * Cars only Revised has. The retail executable the name table is generated from does not spell
+ * them out; each was found by hashing candidate names against a Revised save.
+ */
+const EXTRA_NAMES = [
+  'Musclecar_17', 'Musclecar_18', 'Musclecar_19',
+  'Supercar_17', 'Supercar_18', 'Supercar_19', 'Supercar_20',
+  'Truck_09',
+  'Unique_21', 'Unique_22', 'Unique_23',
+];
+const EXTRA = new Map(EXTRA_NAMES.map((n) => [hashKey(n), n]));
 
 const BY_NAME = new Map<string, number>();
 for (const [k, v] of Object.entries(NAMES)) if (v) BY_NAME.set(v, Number(k));
+for (const [k, v] of EXTRA) BY_NAME.set(v, k);
 
 export function keyOf(name: string): number {
   return BY_NAME.get(name) ?? 0;
