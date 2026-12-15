@@ -51,7 +51,8 @@ written back as retail because Reloaded is decode-only by policy.
 | Export | Purpose |
 |---|---|
 | `detect`, `decodeSave`, `encodePayload`, `outputVariant` | Variant detection and payload encode/decode |
-| `parseContainer`, `parseSave`, `inspect`, `summarize` | Tolerant container and typed model |
+| `parseContainer`, `parseSave`, `inspect`, `summarize` | Tolerant container and typed model (including the championship table, takedown table and track records) |
+| `hashKey` | The key the game stores for a member name, for names the generated table lacks |
 | `applyUnlocks` | Complete story / unlock cars and DLC flags in place |
 | `renameProfile`, `readProfileName`, `validateProfileName`, `filenameForProfile`, `profileFromFilename` | Profile name and filename helpers |
 | `setOnlineCredentials`, `copyOnlineCredentials`, `validateOnlineLogin`, `validateOnlinePassword` | Online account credentials (up to 16 characters) |
@@ -61,11 +62,17 @@ written back as retail because Reloaded is decode-only by policy.
 The field layout and evidence are documented in the save-converter repository's
 `docs/save-fields.md` and `docs/save-format.md`.
 
+`tests/fixtures/fresh.sav` is a real, never-played retail profile written by the game.
+`tests/fresh.test.ts` asserts what it contains (defaults, the layouts of the championship table,
+takedown table and track records, the controller maps), so the tests double as a record of what
+the game writes for a new profile and are the first place to check a claim.
+
 ## Development
 
 ```sh
 pnpm install
-pnpm test        # samples in research/samples/ are gitignored; tests skip if absent
+pnpm test        # tests/fixtures/fresh.sav is committed and always runs; larger samples in
+                 # research/samples/ are gitignored and their tests skip if absent
 pnpm typecheck
 pnpm build
 ```

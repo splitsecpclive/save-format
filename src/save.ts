@@ -7,4 +7,5 @@ export interface DecodedSave {
 }
 
 export const MAGIC = 0xcdab0df0;
-export const TRAILER = 0xbadcadde; // bytes de ad dc ba, repeated 3 times at the end
+export const TRAILER = 0xbadcadde; // bytes de ad dc ba: a section's closing marker. A file ends in three
+// of them only because Root, Controls and the inner Controls close together (Controls is last).
