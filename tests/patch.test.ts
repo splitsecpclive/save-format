@@ -1,24 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { decodeSave, encodePayload } from '../src/payload';
 import { parseSave } from '../src/model';
 import { applyUnlocks, type UnlockPlan } from '../src/patch';
+import { played } from './synthetic';
 
-const root = resolve(__dirname, '..');
-const sample = resolve(root, 'research/samples/retail_WentTheFox.sav');
-const have = existsSync(sample);
 const ALL: UnlockPlan = { story: true, quickPlay: true, extras: true };
 
-describe.skipIf(!have)('patch', () => {
-  const file = have ? new Uint8Array(readFileSync(sample)) : new Uint8Array();
-  const original = have
-    ? decodeSave(file)
-    : { variant: 'retail' as const, payload: new Uint8Array() };
-  const result = have
-    ? applyUnlocks(original.payload, ALL)
-    : { payload: new Uint8Array(), edits: [] as { offset: number; size: number }[] };
-  const save = have ? parseSave(result.payload) : ({} as ReturnType<typeof parseSave>);
+describe('patch', () => {
+  const file = played().build();
+  const original = decodeSave(file);
+  const result = applyUnlocks(original.payload, ALL);
+  const save = parseSave(result.payload);
 
   it('completes all 72 events', () => {
     const events = save.season.episodes.flatMap((e) => e.events);

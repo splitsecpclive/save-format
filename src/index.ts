@@ -30,3 +30,5 @@ export type { DecodedSave, Variant } from './save';
 export { MAGIC, TRAILER } from './save';
 export { RETAIL_KEY } from './cipher';
 export { NAMES, KINDS } from './names';
+export { SaveBuilder, buildSave, DECAL_COUNT, RECORD_SLOTS, PLAYERS, EPISODES, EVENTS } from './builder';
+export type { ChampionshipData, EventResult, Field, LeaderboardEntry, RecordSlot } from './builder';

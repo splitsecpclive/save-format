@@ -1,17 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { decodeSave, encodePayload } from '../src/payload';
 import { parseSave } from '../src/model';
 import { parseContainer, child, keyOf, value, type SaveNode } from '../src/container';
+import { played } from './synthetic';
 import {
   copyOnlineCredentials, MAX_CREDENTIAL_LENGTH, setOnlineCredentials, setOnlineRaceForm,
   validateOnlineLogin, validateOnlinePassword,
 } from '../src/online';
 
-const root = resolve(__dirname, '..');
-const sample = resolve(root, 'research/samples/retail_WentTheFox.sav');
-const sourceSample = resolve(root, 'research/samples/s0_after.sav');
 
 function creds(payload: Uint8Array): { login: string; password: string } {
   const online = child(parseContainer(payload).root, keyOf('Online')) as SaveNode;
@@ -22,13 +18,8 @@ function creds(payload: Uint8Array): { login: string; password: string } {
   };
 }
 
-const have = existsSync(sample);
-
-describe.skipIf(!have)('online block editing', () => {
-  const file = have ? new Uint8Array(readFileSync(sample)) : new Uint8Array();
-  const original = have
-    ? decodeSave(file)
-    : { variant: 'retail' as const, payload: new Uint8Array() };
+describe('online block editing', () => {
+  const original = decodeSave(played().build());
 
   it('accepts credentials up to 16 characters and rejects longer ones', () => {
     expect(MAX_CREDENTIAL_LENGTH).toBe(16);
@@ -66,7 +57,6 @@ describe.skipIf(!have)('online block editing', () => {
   });
 
   it('copies credentials from another save without returning them', () => {
-    if (!existsSync(sourceSample)) return;
     const source = setOnlineCredentials(original.payload, { login: 'SourceLogin', password: 'SourcePassword' });
     const beforeCreds = creds(original.payload);
     const swapped = copyOnlineCredentials(original.payload, source);
