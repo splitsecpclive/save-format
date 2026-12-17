@@ -4,7 +4,7 @@ Read, edit, rename and convert Split/Second save files (Steam retail, Revised
 and Reloaded). Pure TypeScript with no Node or DOM dependencies, so it runs in
 the browser, a Web Worker, Node or a bundler.
 
-Extracted from and used by the [Split/Second Save Converter](https://save-converter.went.tf/).
+Extracted from and used by the [Split/Second Save Converter](https://save.splitsecpc.live/).
 
 ## Install
 
