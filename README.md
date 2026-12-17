@@ -1,5 +1,7 @@
 # @splitsecpclive/save-format
 
+[![npm version](https://img.shields.io/npm/v/@splitsecpclive/save-format)](https://www.npmjs.com/package/@splitsecpclive/save-format)
+
 Read, edit, rename and convert Split/Second save files (Steam retail, Revised
 and Reloaded). Pure TypeScript with no Node or DOM dependencies, so it runs in
 the browser, a Web Worker, Node or a bundler.
